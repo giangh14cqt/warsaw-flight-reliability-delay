@@ -68,16 +68,18 @@ print("METAR:", metar_stats)
 
 # COMMAND ----------
 
-# Execute Bronze Delta Table SQL loaders
+# Execute Bronze Delta Table SQL loaders (strip -- comments before splitting on ;)
 sql_path = repo_root / "src" / "bronze" / "load_bronze_tables.sql"
-raw_sql = sql_path.read_text(encoding="utf-8")
+raw_lines = [
+    ln
+    for ln in sql_path.read_text(encoding="utf-8").splitlines()
+    if not ln.strip().startswith("--")
+]
+cleaned_sql = "\n".join(raw_lines)
 
-for stmt in [s.strip() for s in raw_sql.split(";") if s.strip()]:
-    # Skip comment-only chunks
-    lines = [ln for ln in stmt.splitlines() if ln.strip() and not ln.strip().startswith("--")]
-    if not lines:
-        continue
-    print("Executing:", lines[0][:80])
+for stmt in [s.strip() for s in cleaned_sql.split(";") if s.strip()]:
+    first_line = stmt.splitlines()[0].strip()
+    print("Executing:", first_line[:80])
     spark.sql(stmt)
 
 # COMMAND ----------
