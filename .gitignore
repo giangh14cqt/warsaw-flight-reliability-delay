@@ -1,0 +1,51 @@
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Data files (store multi-GB data in Databricks Volumes / Delta Lake, not Git)
+data/*
+!data/sample/
+!data/sample/.gitkeep
+*.parquet
+*.csv
+*.csv.gz
+*.tsv
+*.json.gz
+*.zip
+*.tar.gz
+*.db
+*.duckdb
+*.sqlite
+# Allow tiny sample fixtures inside data/sample/
+!data/sample/*.csv
+!data/sample/*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter & Databricks local artifacts
+.ipynb_checkpoints/
+.databricks/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
