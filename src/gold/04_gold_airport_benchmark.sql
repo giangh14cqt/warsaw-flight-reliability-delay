@@ -1,5 +1,5 @@
 -- WAW vs WMI on the same destination, year and direction
--- both airports need at least 30 scored flights, otherwise it is not a real comparison
+-- is_reliable_sample is TRUE only when both airports have at least 30 scored flights
 
 CREATE SCHEMA IF NOT EXISTS workspace.gold;
 
@@ -12,16 +12,20 @@ WITH per_airport_year AS (
     counterpart_icao,
     flight_year,
     flight_direction,
-    warsaw_airport_iata
+    warsaw_airport_iata,
+    COUNT(*) AS airport_flights
   FROM workspace.silver.flights_with_weather
   WHERE is_commercial_flight = TRUE
     AND est_delay_min IS NOT NULL
     AND counterpart_icao IS NOT NULL
   GROUP BY counterpart_icao, flight_year, flight_direction, warsaw_airport_iata
-  HAVING COUNT(*) >= 30
 ),
 overlapping_destinations AS (
-  SELECT counterpart_icao, flight_year, flight_direction
+  SELECT
+    counterpart_icao,
+    flight_year,
+    flight_direction,
+    MIN(airport_flights) >= 30 AS is_reliable_sample
   FROM per_airport_year
   GROUP BY counterpart_icao, flight_year, flight_direction
   HAVING COUNT(DISTINCT warsaw_airport_iata) = 2
@@ -42,7 +46,7 @@ SELECT
   ROUND(AVG(f.est_delay_min), 2) AS avg_delay_min,
   ROUND(PERCENTILE(f.est_delay_min, 0.5), 2) AS median_delay_min,
   ROUND(PERCENTILE(f.est_delay_min, 0.9), 2) AS p90_delay_min,
-  COUNT(*) >= 30 AS is_reliable_sample
+  o.is_reliable_sample
 FROM workspace.silver.flights_with_weather f
 INNER JOIN overlapping_destinations o
   ON f.counterpart_icao = o.counterpart_icao
@@ -55,4 +59,5 @@ GROUP BY
   f.warsaw_airport_iata,
   f.warsaw_airport_icao,
   f.flight_direction,
-  f.flight_year;
+  f.flight_year,
+  o.is_reliable_sample;
