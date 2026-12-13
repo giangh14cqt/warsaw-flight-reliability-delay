@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "00000000000000000000000000000001",
+        "question": ["Which morning flights from Warsaw to London have the lowest delay risk in winter?"]
+      },
+      {
+        "id": "00000000000000000000000000000002",
+        "question": ["How does Modlin compare with Chopin during fog?"]
+      },
+      {
+        "id": "00000000000000000000000000000003",
+        "question": ["What are the top 5 most reliable airlines flying out of WAW after 6 PM?"]
+      }
+    ]
+  },
+  "data_sources": {
+    "metric_views": [
+      {
+        "identifier": "workspace.gold.flight_metrics",
+        "description": ["Flight-level metric view for route, airline, airport, weather, season and time-of-day reliability questions."]
+      }
+    ],
+    "tables": [
+      {
+        "identifier": "workspace.gold.airport_atfm_causes_monthly",
+        "description": ["Official monthly Eurocontrol ATFM delay minutes and cause breakdown for WAW and WMI. Do not join this airport-month table to the flight metric view."]
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "10000000000000000000000000000001",
+        "content": ["Use workspace.gold.flight_metrics for flight reliability questions. OTP is the share of commercial flights with estimated delay <= 15 minutes. est_delay_min is a schedule-deviation proxy versus the usual callsign time, not an official scheduled delay. Use workspace.gold.airport_atfm_causes_monthly only for official ATFM causes and never join it to flight_metrics. Require at least 30 flights before ranking a route or airline. WAW means Warsaw Chopin; WMI means Warsaw Modlin. Out of Warsaw means Direction = DEPARTURE. Winter means months 12, 1 and 2; morning means local hour 5 through 11; after 6 PM means local hour >= 18. Weather values are Clear, Fog, Snow/Ice, High Wind, Thunderstorm and Rain. London includes EGLL, EGKK, EGSS, EGGW and EGLC. Round percentages and minutes to one decimal place and always report the flight count beside reliability metrics."]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "20000000000000000000000000000001",
+        "question": ["Which morning flights from Warsaw to London have the lowest delay risk in winter?"],
+        "sql": ["SELECT `Airport`, `Airline`, `Destination airport`, MEASURE(`Flights`) AS flights, ROUND(MEASURE(`OTP pct`), 1) AS otp_pct, ROUND(MEASURE(`Avg delay min`), 1) AS avg_delay_min FROM workspace.gold.flight_metrics WHERE `Direction` = 'DEPARTURE' AND `City` = 'London' AND `Season` = 'winter' AND `Time of day` = 'morning' GROUP BY ALL HAVING MEASURE(`Flights`) >= 30 ORDER BY otp_pct DESC, avg_delay_min ASC"]
+      },
+      {
+        "id": "20000000000000000000000000000002",
+        "question": ["How does Modlin compare with Chopin during fog?"],
+        "sql": ["SELECT `Airport`, MEASURE(`Flights`) AS flights, ROUND(MEASURE(`OTP pct`), 1) AS otp_pct, ROUND(MEASURE(`Delay over 15m pct`), 1) AS delayed_pct, ROUND(MEASURE(`Avg delay min`), 1) AS avg_delay_min FROM workspace.gold.flight_metrics WHERE `Weather` = 'Fog' GROUP BY ALL HAVING MEASURE(`Flights`) >= 30 ORDER BY `Airport`"]
+      },
+      {
+        "id": "20000000000000000000000000000003",
+        "question": ["What are the top 5 most reliable airlines flying out of WAW after 6 PM?"],
+        "sql": ["SELECT `Airline`, MEASURE(`Flights`) AS flights, ROUND(MEASURE(`OTP pct`), 1) AS otp_pct, ROUND(MEASURE(`Avg delay min`), 1) AS avg_delay_min FROM workspace.gold.flight_metrics WHERE `Airport` = 'WAW' AND `Direction` = 'DEPARTURE' AND `Local hour` >= 18 GROUP BY ALL HAVING MEASURE(`Flights`) >= 30 ORDER BY otp_pct DESC, flights DESC LIMIT 5"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "datasets": [
+    {
+      "name": "ds_kpis",
+      "displayName": "Executive KPIs",
+      "queryLines": [
+        "SELECT SUM(flight_count) AS flights, ROUND(100.0 - 100.0 * SUM(delayed_15m_count) / NULLIF(SUM(flight_count), 0), 1) AS otp_pct, ROUND(SUM(total_delay_min) / NULLIF(SUM(flight_count), 0), 1) AS avg_delay_min, ROUND(100.0 * SUM(severe_delay_60m_count) / NULLIF(SUM(flight_count), 0), 1) AS severe_delay_pct FROM workspace.gold.route_reliability WHERE flight_direction = 'DEPARTURE'"
+      ]
+    },
+    {
+      "name": "ds_airport",
+      "displayName": "Airport comparison",
+      "queryLines": [
+        "SELECT warsaw_airport_iata AS airport, SUM(flight_count) AS flights, ROUND(100.0 - 100.0 * SUM(delayed_15m_count) / NULLIF(SUM(flight_count), 0), 1) AS otp_pct, ROUND(SUM(total_delay_min) / NULLIF(SUM(flight_count), 0), 1) AS avg_delay_min FROM workspace.gold.route_reliability WHERE flight_direction = 'DEPARTURE' GROUP BY warsaw_airport_iata HAVING SUM(flight_count) >= 30 ORDER BY airport"
+      ]
+    },
+    {
+      "name": "ds_atfm",
+      "displayName": "Official ATFM delay trend",
+      "queryLines": [
+        "SELECT MAKE_DATE(flight_year, flight_month, 1) AS month, warsaw_airport_iata AS airport, total_atfm_delay_min, total_weather_delay_min, non_weather_delay_min, weather_delay_share_pct FROM workspace.gold.airport_atfm_causes_monthly ORDER BY month, airport"
+      ]
+    },
+    {
+      "name": "ds_weather",
+      "displayName": "Weather impact",
+      "queryLines": [
+        "SELECT warsaw_airport_iata AS airport, primary_weather_hazard AS weather_hazard, SUM(flight_count) AS flights, ROUND(100.0 * SUM(delayed_15m_count) / NULLIF(SUM(flight_count), 0), 1) AS delay_15m_rate_pct, ROUND(SUM(total_delay_min) / NULLIF(SUM(flight_count), 0), 1) AS avg_delay_min FROM workspace.gold.weather_delay_impact WHERE flight_direction = 'DEPARTURE' GROUP BY warsaw_airport_iata, primary_weather_hazard HAVING SUM(flight_count) >= 30 ORDER BY weather_hazard, airport"
+      ]
+    },
+    {
+      "name": "ds_routes",
+      "displayName": "Top routes by volume",
+      "queryLines": [
+        "WITH routes AS (SELECT warsaw_airport_iata AS airport, counterpart_icao AS destination, SUM(flight_count) AS flights, ROUND(100.0 - 100.0 * SUM(delayed_15m_count) / NULLIF(SUM(flight_count), 0), 1) AS otp_pct, ROUND(SUM(total_delay_min) / NULLIF(SUM(flight_count), 0), 1) AS avg_delay_min FROM workspace.gold.route_reliability WHERE flight_direction = 'DEPARTURE' GROUP BY warsaw_airport_iata, counterpart_icao HAVING SUM(flight_count) >= 30), ranked AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY airport ORDER BY flights DESC) AS volume_rank FROM routes) SELECT airport, destination, flights, otp_pct, avg_delay_min FROM ranked WHERE volume_rank <= 10 ORDER BY airport, flights DESC"
+      ]
+    },
+    {
+      "name": "ds_hourly",
+      "displayName": "Hourly delay risk",
+      "queryLines": [
+        "SELECT warsaw_airport_iata AS airport, local_hour, SUM(flight_count) AS flights, ROUND(100.0 * SUM(delayed_15m_count) / NULLIF(SUM(flight_count), 0), 1) AS delay_15m_rate_pct, ROUND(SUM(total_delay_min) / NULLIF(SUM(flight_count), 0), 1) AS avg_delay_min FROM workspace.gold.hourly_risk_matrix WHERE flight_direction = 'DEPARTURE' GROUP BY warsaw_airport_iata, local_hour HAVING SUM(flight_count) >= 30 ORDER BY airport, local_hour"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive_overview",
+      "displayName": "Executive Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "executive_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Warsaw Flight Reliability Radar\n",
+                "Departure reliability at Warsaw Chopin (WAW) and Warsaw Modlin (WMI). Flight delay is an OPDI schedule-deviation proxy; official ATFM delay minutes are shown separately."
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "kpi_flights",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_kpis", "fields": [{"name": "flights", "expression": "`flights`"}], "disaggregated": true}}],
+            "spec": {"version": 2, "widgetType": "counter", "encodings": {"value": {"fieldName": "flights", "displayName": "Flights"}}, "frame": {"title": "Scored departures", "showTitle": true}}
+          },
+          "position": {"x": 0, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_otp",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_kpis", "fields": [{"name": "otp_pct", "expression": "`otp_pct`"}], "disaggregated": true}}],
+            "spec": {"version": 2, "widgetType": "counter", "encodings": {"value": {"fieldName": "otp_pct", "displayName": "OTP %", "formatTemplate": "{{ @formatted }}%"}}, "frame": {"title": "On-time performance", "showTitle": true}}
+          },
+          "position": {"x": 3, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_avg_delay",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_kpis", "fields": [{"name": "avg_delay_min", "expression": "`avg_delay_min`"}], "disaggregated": true}}],
+            "spec": {"version": 2, "widgetType": "counter", "encodings": {"value": {"fieldName": "avg_delay_min", "displayName": "Avg delay", "formatTemplate": "{{ @formatted }} min"}}, "frame": {"title": "Average estimated delay", "showTitle": true}}
+          },
+          "position": {"x": 6, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "kpi_severe",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_kpis", "fields": [{"name": "severe_delay_pct", "expression": "`severe_delay_pct`"}], "disaggregated": true}}],
+            "spec": {"version": 2, "widgetType": "counter", "encodings": {"value": {"fieldName": "severe_delay_pct", "displayName": "Severe delay %", "formatTemplate": "{{ @formatted }}%"}}, "frame": {"title": "Severe delays (>60m)", "showTitle": true}}
+          },
+          "position": {"x": 9, "y": 2, "width": 3, "height": 3}
+        },
+        {
+          "widget": {
+            "name": "airport_otp",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_airport", "fields": [{"name": "airport", "expression": "`airport`"}, {"name": "otp_pct", "expression": "`otp_pct`"}], "disaggregated": true}}],
+            "spec": {"version": 3, "widgetType": "bar", "encodings": {"x": {"fieldName": "airport", "scale": {"type": "categorical"}, "displayName": "Airport"}, "y": {"fieldName": "otp_pct", "scale": {"type": "quantitative"}, "displayName": "OTP %"}, "color": {"fieldName": "airport", "scale": {"type": "categorical", "mappings": [{"value": "WAW", "color": "#1F77B4"}, {"value": "WMI", "color": "#FF7F0E"}]}}}, "frame": {"title": "Departure OTP: WAW vs WMI", "showTitle": true, "showDescription": true, "description": "Weighted on-time performance; higher is better."}}
+          },
+          "position": {"x": 0, "y": 5, "width": 5, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "atfm_trend",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_atfm", "fields": [{"name": "month", "expression": "`month`"}, {"name": "airport", "expression": "`airport`"}, {"name": "total_atfm_delay_min", "expression": "`total_atfm_delay_min`"}], "disaggregated": true}}],
+            "spec": {"version": 3, "widgetType": "line", "encodings": {"x": {"fieldName": "month", "scale": {"type": "temporal"}, "displayName": "Month"}, "y": {"fieldName": "total_atfm_delay_min", "scale": {"type": "quantitative"}, "displayName": "ATFM delay minutes"}, "color": {"fieldName": "airport", "scale": {"type": "categorical", "mappings": [{"value": "WAW", "color": "#1F77B4"}, {"value": "WMI", "color": "#FF7F0E"}]}}}, "frame": {"title": "Official Eurocontrol ATFM delay", "showTitle": true, "showDescription": true, "description": "Official airport-level delay minutes; kept separate from the flight proxy."}}
+          },
+          "position": {"x": 5, "y": 5, "width": 7, "height": 6}
+        }
+      ]
+    },
+    {
+      "name": "weather_impact",
+      "displayName": "Weather Impact Explorer",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "weather_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Weather Impact Explorer\n",
+                "Compare how fog, snow/ice, high wind, thunderstorms and rain affect departure reliability at WAW and WMI. Only samples with at least 30 flights are shown."
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "weather_delay_rate",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_weather", "fields": [{"name": "weather_hazard", "expression": "`weather_hazard`"}, {"name": "airport", "expression": "`airport`"}, {"name": "delay_15m_rate_pct", "expression": "`delay_15m_rate_pct`"}], "disaggregated": true}}],
+            "spec": {"version": 3, "widgetType": "bar", "encodings": {"x": {"fieldName": "weather_hazard", "scale": {"type": "categorical"}, "displayName": "Weather hazard"}, "y": {"fieldName": "delay_15m_rate_pct", "scale": {"type": "quantitative"}, "displayName": "Delayed >15m (%)"}, "color": {"fieldName": "airport", "scale": {"type": "categorical", "mappings": [{"value": "WAW", "color": "#1F77B4"}, {"value": "WMI", "color": "#FF7F0E"}]}}}, "frame": {"title": "Delay risk by weather hazard", "showTitle": true}}
+          },
+          "position": {"x": 0, "y": 2, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "weather_avg_delay",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_weather", "fields": [{"name": "weather_hazard", "expression": "`weather_hazard`"}, {"name": "airport", "expression": "`airport`"}, {"name": "avg_delay_min", "expression": "`avg_delay_min`"}], "disaggregated": true}}],
+            "spec": {"version": 3, "widgetType": "bar", "encodings": {"x": {"fieldName": "weather_hazard", "scale": {"type": "categorical"}, "displayName": "Weather hazard"}, "y": {"fieldName": "avg_delay_min", "scale": {"type": "quantitative"}, "displayName": "Average delay (min)"}, "color": {"fieldName": "airport", "scale": {"type": "categorical", "mappings": [{"value": "WAW", "color": "#1F77B4"}, {"value": "WMI", "color": "#FF7F0E"}]}}}, "frame": {"title": "Average estimated delay by weather", "showTitle": true}}
+          },
+          "position": {"x": 0, "y": 8, "width": 12, "height": 6}
+        }
+      ]
+    },
+    {
+      "name": "route_time_planner",
+      "displayName": "Route & Time-of-Day Risk Planner",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "planner_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Route & Time-of-Day Risk Planner\n",
+                "Inspect the busiest departure routes and the hour-by-hour delay pattern. Route labels use destination ICAO codes because the public source does not contain city names for every airport."
+              ]
+            }
+          },
+          "position": {"x": 0, "y": 0, "width": 12, "height": 2}
+        },
+        {
+          "widget": {
+            "name": "route_otp",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_routes", "fields": [{"name": "destination", "expression": "`destination`"}, {"name": "airport", "expression": "`airport`"}, {"name": "otp_pct", "expression": "`otp_pct`"}], "disaggregated": true}}],
+            "spec": {"version": 3, "widgetType": "bar", "encodings": {"x": {"fieldName": "destination", "scale": {"type": "categorical"}, "displayName": "Destination ICAO"}, "y": {"fieldName": "otp_pct", "scale": {"type": "quantitative"}, "displayName": "OTP %"}, "color": {"fieldName": "airport", "scale": {"type": "categorical", "mappings": [{"value": "WAW", "color": "#1F77B4"}, {"value": "WMI", "color": "#FF7F0E"}]}}}, "frame": {"title": "Reliability of the busiest routes", "showTitle": true}}
+          },
+          "position": {"x": 0, "y": 2, "width": 12, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "hourly_risk",
+            "queries": [{"name": "main_query", "query": {"datasetName": "ds_hourly", "fields": [{"name": "local_hour", "expression": "`local_hour`"}, {"name": "airport", "expression": "`airport`"}, {"name": "delay_15m_rate_pct", "expression": "`delay_15m_rate_pct`"}], "disaggregated": true}}],
+            "spec": {"version": 3, "widgetType": "line", "encodings": {"x": {"fieldName": "local_hour", "scale": {"type": "quantitative"}, "displayName": "Local departure hour"}, "y": {"fieldName": "delay_15m_rate_pct", "scale": {"type": "quantitative"}, "displayName": "Delayed >15m (%)"}, "color": {"fieldName": "airport", "scale": {"type": "categorical", "mappings": [{"value": "WAW", "color": "#1F77B4"}, {"value": "WMI", "color": "#FF7F0E"}]}}}, "frame": {"title": "Delay risk by local departure hour", "showTitle": true, "showDescription": true, "description": "Shows the operational cascade from morning to evening departures."}}
+          },
+          "position": {"x": 0, "y": 8, "width": 12, "height": 6}
+        }
+      ]
+    }
+  ]
+}
