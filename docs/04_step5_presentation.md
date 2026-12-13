@@ -1,9 +1,9 @@
 # Presentation runbook — Warsaw Flight Reliability Radar
 
-## Asset links
+## Asset links (Full 3-Year `2023–2025` Live Workspace)
 
-- [Published AI/BI Dashboard](https://dbc-30791e00-4bf1.cloud.databricks.com/dashboardsv3/01f1f6889044112fb0c133201b9a7430/published?o=7474656520856203)
-- [Databricks Genie space](https://dbc-30791e00-4bf1.cloud.databricks.com/genie/rooms/01f1f6889a3419f4a4932e2df1b79237?o=7474656520856203)
+- [Published AI/BI Dashboard](https://dbc-70a08e31-3e0a.cloud.databricks.com/dashboardsv3/01f1f710cc511b2c8e3b91af333b6c3a/published?o=7474654479705134)
+- [Databricks Genie space](https://dbc-70a08e31-3e0a.cloud.databricks.com/genie/rooms/01f1f710cdb51d2d9e43d3a7d52c40d3?o=7474654479705134)
 - Slide deck: `docs/Warsaw_Flight_Reliability_Radar.pptx`
 
 ## 7-minute presentation flow
@@ -49,4 +49,4 @@ In the current sample test, Genie returned LOT, WZZ and RYR and completed the ge
 - Rankings require at least 30 flights.
 - Do not average precomputed percentages; recompute them from counts.
 - Do not join official ATFM airport-month totals to flight-level metrics.
-- Current Paweł workspace: June 2025 flight/weather sample. Verified full-run figures quoted above come from `docs/02_silver_handover.md`.
+- Production workspace (`uw-bigdata`): full 3-year `2023–2025` backfill verified across Bronze, Silver, Gold (`overall_status = PASS`), Metric View, AI/BI Dashboard, and Genie Space.

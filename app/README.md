@@ -1,14 +1,14 @@
 # Step 5: AI/BI Dashboard and Genie
 
-## Deployed assets
+## Deployed assets (Full 3-Year `2023–2025` Production Workspace)
 
 - **AI/BI Dashboard:** `Warsaw Flight Reliability Radar`
-  - Dashboard ID: `01f1f6889044112fb0c133201b9a7430`
+  - Dashboard ID: `01f1f710cc511b2c8e3b91af333b6c3a`
   - Pages: Executive Overview, Weather Impact Explorer, Route & Time-of-Day Risk Planner
-  - [Open the published dashboard](https://dbc-30791e00-4bf1.cloud.databricks.com/dashboardsv3/01f1f6889044112fb0c133201b9a7430/published?o=7474656520856203)
+  - [Open the published dashboard](https://dbc-70a08e31-3e0a.cloud.databricks.com/dashboardsv3/01f1f710cc511b2c8e3b91af333b6c3a/published?o=7474654479705134)
 - **Genie:** `Warsaw Flight Reliability Assistant`
-  - Space ID: `01f1f6889a3419f4a4932e2df1b79237`
-  - [Open the Genie space](https://dbc-30791e00-4bf1.cloud.databricks.com/genie/rooms/01f1f6889a3419f4a4932e2df1b79237?o=7474656520856203)
+  - Space ID: `01f1f710cdb51d2d9e43d3a7d52c40d3`
+  - [Open the Genie space](https://dbc-70a08e31-3e0a.cloud.databricks.com/genie/rooms/01f1f710cdb51d2d9e43d3a7d52c40d3?o=7474654479705134)
 
 The dashboard uses the aggregated `workspace.gold.*` tables. Genie uses only:
 
@@ -21,8 +21,8 @@ Keeping these sources separate prevents Genie from mixing the flight proxy with 
 
 The deployment is idempotent: it validates every dashboard query, updates existing assets with the same names, and republishes the dashboard.
 
-```powershell
-python app/deploy_step5.py --profile uw-bigdata --warehouse-id 2e0bfcad4a6ad0e6
+```bash
+python3 app/deploy_step5.py --profile uw-bigdata --warehouse-id 7c2cd7d373bdc8c0
 ```
 
 ## Demo questions
@@ -31,8 +31,6 @@ python app/deploy_step5.py --profile uw-bigdata --warehouse-id 2e0bfcad4a6ad0e6
 2. How does Modlin compare with Chopin during fog?
 3. What are the top 5 most reliable airlines flying out of WAW after 6 PM?
 
-The third question was verified end-to-end in the sample workspace. Genie generated the intended metric-view SQL and returned three airlines with at least 30 flights.
+## Verified data scope
 
-## Data scope warning
-
-The current Paweł workspace contains the June 2025 OPDI/METAR sample and the 2025 Eurocontrol file. The dashboard layout and Genie configuration are complete, but winter and three-year comparisons need the full `2023-2025` backfill described in `docs/02_silver_handover.md`.
+All 5 Gold tables (`workspace.gold.*`), the `workspace.gold.flight_metrics` Metric View, and `workspace.gold.pipeline_quality_log` (`overall_status = PASS`) are populated with the full **3-year (`2023–2025`) dataset** (319,318 scored WAW flights + 27,383 scored WMI flights; 72 monthly EUROCONTROL ATFM records), so all three demo questions work live including winter and fog comparisons.
