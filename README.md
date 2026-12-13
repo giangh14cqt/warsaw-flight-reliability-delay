@@ -1,19 +1,27 @@
 # Warsaw Flight Reliability & Delay Radar (`WAW` & `WMI`)
 
 > **Course:** Big Data Analytics in the AI Era (University of Warsaw, Winter 2026–2027)  
-> **Platform:** Databricks Free Edition (Unity Catalog Volumes + Delta Lake + PySpark/SQL + Databricks Dashboards + Databricks Genie)
+> **Platform:** Databricks (Unity Catalog Volumes · Delta Lake · PySpark/SQL · Metric Views · AI/BI Dashboards · Databricks Genie)
 
-An end-to-end Medallion Lakehouse and AI analytics project analyzing flight delays, airline/route punctuality, and weather resilience at **Warsaw Chopin (`WAW` / `EPWA`)** and **Warsaw Modlin (`WMI` / `EPMO`)**.
-
-See [project_instructions_course_guidelines.md](project_instructions_course_guidelines.md) for engineering standards, [project_idea_warsaw_flight_reliability_delay_radar.md](project_idea_warsaw_flight_reliability_delay_radar.md) for full analytical scope, [docs/01_data_discovery.md](docs/01_data_discovery.md) for data discovery, and **[docs/02_silver_handover.md](docs/02_silver_handover.md)** for the verified 3-year Silver layer handover (start here for Gold, Semantic Layer, BI & Genie).
+An end-to-end Medallion Lakehouse and conversational AI analytics solution quantifying historical flight punctuality, airline/route reliability, cascading time-of-day delays, and weather vulnerability across **Warsaw Chopin (`WAW` / `EPWA`)** and **Warsaw Modlin (`WMI` / `EPMO`)** over **3 full years (`2023–2025`)**.
 
 ---
 
-## Architecture
+## Key Deliverables
+
+* **Presentation Deck:** [docs/Warsaw_Flight_Reliability_Radar.pptx](docs/Warsaw_Flight_Reliability_Radar.pptx) *(generated via [docs/build_presentation.py](docs/build_presentation.py))*
+* **Data Discovery & Dual-Delay Methodology:** [docs/01_data_discovery.md](docs/01_data_discovery.md)
+* **Semantic Layer & KPI Glossary:** [semantic/flight_metrics.sql](semantic/flight_metrics.sql) · [semantic/kpi_glossary.md](semantic/kpi_glossary.md)
+* **BI Dashboard & Genie Deployment:** [app/README.md](app/README.md) · [app/deploy_step5.py](app/deploy_step5.py)
+* **Project Scope & Guidelines:** [project_idea_warsaw_flight_reliability_delay_radar.md](project_idea_warsaw_flight_reliability_delay_radar.md) · [project_instructions_course_guidelines.md](project_instructions_course_guidelines.md)
+
+---
+
+## Architecture (Medallion Stack)
 
 ```text
-[Public Sources: OpenSky, Eurocontrol, IEM METAR, Open-Meteo]
-        │  (Python ingestion scripts)
+[Public Sources: EUROCONTROL/OpenSky OPDI · EUROCONTROL ATFM · IEM METAR]
+        │  (Idempotent Python ingestion scripts)
         ▼
 [Unity Catalog Volume: /Volumes/workspace/bronze/raw_landing]
         │
@@ -22,14 +30,37 @@ See [project_instructions_course_guidelines.md](project_instructions_course_guid
  (workspace.bronze.*)      (workspace.silver.*)       (workspace.gold.*)
                                                             │
                                                             ▼
-                                               [Semantic Layer (/semantic)]
+                                            [Semantic Layer: flight_metrics]
                                                             │
                                           ┌─────────────────┴─────────────────┐
                                           ▼                                   ▼
-                               [Databricks Dashboard]                 [Databricks Genie]
+                             [Databricks AI/BI Dashboard]             [Databricks Genie]
 ```
 
-> **Storage Rule:** Never commit raw or multi-GB datasets to GitHub. All raw/processed data lives in **Databricks Unity Catalog Volumes & Delta Lake**. Only code, SQL, docs, and tiny sample fixtures (`data/sample/`, < 2 MB) belong in Git.
+> **Big Data Storage Practice:** Raw multi-GB Parquet/CSV datasets are stored in **Databricks Unity Catalog Volumes & Delta Lake**, never committed to Git. Only source code, SQL, documentation, and tiny 7-day test fixtures (`data/sample/`, ~565 KB) live in this repository.
+
+---
+
+## Verified 3-Year Scale & Results (`2023-01-01` → `2025-12-31`)
+
+| Layer | Unity Catalog Table / View | Verified Rows | Description |
+|---|---|---:|---|
+| Bronze | `workspace.bronze.opdi_flights` | **46,416,928** | 36 monthly OPDI v002 Parquet files (~1.5 GB compressed) |
+| Bronze | `workspace.bronze.eurocontrol_apt_dly` | **302,010** | Official daily airport arrival ATFM delays by cause |
+| Bronze | `workspace.bronze.weather_metar` | **105,174** | 30-min runway METAR weather observations (`EPWA`, `EPMO`) |
+| Silver | `workspace.silver.flights_with_weather` | **594,771** | Cleaned Warsaw flights (`346,701` delay-scored) · **100% METAR & ATFM match** |
+| Gold | `workspace.gold.route_reliability` | **16,044** | Monthly OTP, avg/median/P90 & severe delay rates by route & carrier |
+| Gold | `workspace.gold.hourly_risk_matrix` | **596** | Delay probability by airport, weekday, and `Europe/Warsaw` local hour |
+| Gold | `workspace.gold.airport_benchmark` | **384** | Head-to-head `WAW` vs. `WMI` comparison on shared destinations |
+| Gold | `workspace.gold.weather_delay_impact` | **109** | Delay impact segmented by weather hazard & severity score |
+| Gold | `workspace.gold.airport_atfm_causes_monthly` | **72** | Monthly official EUROCONTROL ATFM minutes by cause (36 mo × 2 airports) |
+| Semantic | `workspace.gold.flight_metrics` | **346,701** | Governed Databricks Metric View (**WAW:** 70.4% OTP · **WMI:** 69.4% OTP) |
+| Quality | `workspace.gold.pipeline_quality_log` | **PASS** | Automated non-empty, null-key, and OTP/ATFM bounds validation |
+
+### Engineering & Analytical Highlights
+* **46.4M-Row Schema Drift Rescue:** Coalesced Sept 2025 Parquet `TIMESTAMP_NTZ → TIMESTAMP` and `id` width drift from `_rescued_data` in [load_bronze_tables.sql](src/bronze/load_bronze_tables.sql) with zero lost rows.
+* **30x+ As-Of Range-Join Optimization:** Replaced a ~31B-pair naive temporal join with a 2-hour bucket Hash Equi-Join in [04_silver_flights_with_weather.sql](src/silver/04_silver_flights_with_weather.sql), reducing runtime from >5 min to **9.9 seconds** at **100.00%** match coverage.
+* **Weather Vulnerability (`WAW` vs. `WMI`):** Snow/Ice raises >15-minute delay rates from **28.6% → 52.0%** at `WAW` and **29.6% → 56.2%** at `WMI`; Thunderstorms hit `WMI` much harder (**56.8%** delayed, **42.5m** avg, **103m** P90) than `WAW` (**44.2%**, **21.2m**, **49m**).
 
 ---
 
@@ -37,98 +68,49 @@ See [project_instructions_course_guidelines.md](project_instructions_course_guid
 
 ```text
 .
-├── project_instructions_course_guidelines.md
-├── project_idea_warsaw_flight_reliability_delay_radar.md
 ├── README.md
-├── .env.example              # Copy to .env locally (never commit .env)
-├── requirements.txt          # Local dev / ingestion dependencies
-├── docs/                     # Architecture diagrams, data dictionary, pitch deck
+├── LICENSE
+├── .env.example
+├── requirements.txt
+├── project_idea_warsaw_flight_reliability_delay_radar.md
+├── project_instructions_course_guidelines.md
+├── docs/
+│   ├── 01_data_discovery.md                     # Verified endpoints, schemas & dual-delay methodology
+│   ├── Warsaw_Flight_Reliability_Radar.pptx     # Final presentation slide deck
+│   └── build_presentation.py                    # Reproducible slide generator
 ├── data/
-│   └── sample/               # Optional tiny 1–3 day fixtures for local unit tests
+│   └── sample/                                  # 7-day fixtures (~565 KB) for sample/unit testing
+├── notebooks/
+│   ├── 00_databricks_setup.sql                  # Unity Catalog schemas & raw landing Volume setup
+│   ├── 01_bronze_ingestion_and_load.py          # Ingestion & Bronze Delta load (DEV_MODE widget)
+│   ├── 02_silver_transformations.py             # Silver cleaning, METAR parsing & as-of weather join
+│   └── 03_gold_aggregations.py                  # Gold KPIs, Metric View & DQ assertions
 ├── src/
-│   ├── config.py             # Shared Unity Catalog & airport config
-│   ├── ingestion/            # Idempotent scripts downloading raw data to Bronze Volume
-│   ├── bronze/               # Raw Delta table loaders
-│   ├── silver/               # Cleaning, UTC/DST normalization, METAR parsing, as-of joins
-│   ├── gold/                 # KPI aggregates & star schema
-│   └── quality/              # Data quality assertions & metrics logging
-├── semantic/                 # KPI definitions, metric YAML/SQL views, column glossary
-├── app/                      # BI/AI companion assets (Genie instructions / Streamlit)
-└── notebooks/
-    └── 00_databricks_setup.sql
+│   ├── config.py                                # Shared Unity Catalog & Warsaw airport config
+│   ├── ingestion/                               # Idempotent raw downloaders (OPDI, EUROCONTROL, METAR)
+│   ├── bronze/                                  # Bronze Delta SQL loaders
+│   ├── silver/                                  # Silver SQL models + Bronze→Silver audit log
+│   ├── gold/                                    # Gold star-schema & KPI SQL models
+│   └── quality/                                 # Automated Gold data quality assertions
+├── semantic/
+│   ├── flight_metrics.sql                       # Governed Databricks Metric View (YAML)
+│   └── kpi_glossary.md                          # Standardized business KPI definitions
+└── app/
+    ├── README.md                                # Dashboard & Genie deployment guide and live links
+    ├── deploy_step5.py                          # Idempotent Dashboard + Genie deployment script
+    ├── warsaw_flight_reliability_dashboard.lvdash.json
+    └── warsaw_flight_reliability_genie.json
 ```
 
 ---
 
-## Team Collaboration & Setup Guide (Databricks Free Edition + GitHub)
+## Reproducing the Pipeline on Databricks
 
-### How We Collaborate on Databricks Free Edition
-Databricks Free Edition workspaces are **per-user** (multiple user accounts cannot be invited into a single Free Edition workspace). To collaborate smoothly without stepping on each other's toes:
-
-* **GitHub = Single Source of Truth for Code:** All ingestion scripts, SQL/PySpark pipelines, semantic definitions, and docs live in `https://github.com/giangh14cqt/warsaw-flight-reliability-delay`.
-* **Dev Workspaces (1 per teammate):** Each teammate creates their own Databricks Free Edition workspace, connects this GitHub repo via **Git Folders**, and runs [notebooks/00_databricks_setup.sql](notebooks/00_databricks_setup.sql). Because every script targets the exact same Unity Catalog names (`workspace.bronze.*`, `workspace.silver.*`, `workspace.gold.*`), any code you write works identically in every teammate's workspace.
-* **Fast Local/Dev Testing:** Always develop and test with `DEV_MODE=true` (1–7 day sample) so any teammate can reproduce Bronze → Silver → Gold tables in seconds.
-* **Demo / Production Workspace (1 designated workspace):** One team member's workspace hosts the full multi-GB historical backfill, the final **Databricks Dashboard**, and the **Databricks Genie** space for the live presentation. After PRs merge into `main`, pull `main` and run the pipeline there.
-
-### 1. Local Setup
-```bash
-git clone https://github.com/giangh14cqt/warsaw-flight-reliability-delay.git
-cd warsaw-flight-reliability-delay
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-### 2. Connect GitHub to Databricks (Git Folders)
-1. Accept the collaborator invite to the GitHub repo.
-2. In your **Databricks Free Edition** workspace, go to **Settings → Linked accounts** and connect your GitHub account (via OAuth or a GitHub Personal Access Token).
-3. In **Workspace → Users → `<your-email>`**, click **Create → Git folder**, paste `https://github.com/giangh14cqt/warsaw-flight-reliability-delay`, and clone it.
-4. Run [notebooks/00_databricks_setup.sql](notebooks/00_databricks_setup.sql) once in the Databricks SQL Editor to create:
-   * `workspace.bronze`, `workspace.silver`, `workspace.gold` schemas
-   * `/Volumes/workspace/bronze/raw_landing` Unity Catalog Volume
-
-### 3. Databricks CLI Setup (Run Commands Locally or from Antigravity)
-To run Unity Catalog commands, upload files to Volumes, query SQL, or deploy jobs from your terminal or Antigravity:
-
-1. **Install the modern Databricks CLI (v1.0.0+)** *(do **not** install the legacy `pip install databricks-cli` package)*:
-   * **macOS (Homebrew):**
-     ```bash
-     brew tap databricks/tap
-     brew install databricks
-     ```
-   * **Windows (WinGet):**
-     ```powershell
-     winget install Databricks.DatabricksCLI
-     ```
-   * **Linux / macOS fallback (curl):**
-     ```bash
-     curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
-     ```
-   Verify installation:
+1. **Bootstrap Unity Catalog:** Clone this repository into Databricks **Git Folders** and run [notebooks/00_databricks_setup.sql](notebooks/00_databricks_setup.sql).
+2. **Bronze Layer:** Run [notebooks/01_bronze_ingestion_and_load.py](notebooks/01_bronze_ingestion_and_load.py) (`DEV_MODE = true` for a 1-month sample, or `false` for the full `2023–2025` backfill).
+3. **Silver Layer:** Run [notebooks/02_silver_transformations.py](notebooks/02_silver_transformations.py).
+4. **Gold, Semantic & QA Layer:** Run [notebooks/03_gold_aggregations.py](notebooks/03_gold_aggregations.py) (asserts `workspace.gold.pipeline_quality_log.overall_status = PASS`).
+5. **Deploy BI Dashboard & Genie:**
    ```bash
-   databricks --version   # should be >= 1.0.0
+   python3 app/deploy_step5.py --profile <your-databricks-profile> --warehouse-id <your-warehouse-id>
    ```
-
-2. **Authenticate via OAuth** (no Personal Access Token needed; use the shared profile name `uw-bigdata` so team commands stay copy-pasteable):
-   ```bash
-   databricks auth login --host https://<your-workspace-url> --profile uw-bigdata
-   ```
-   A browser window will open to sign in to your Databricks Free Edition workspace and save credentials to `~/.databrickscfg`.
-
-3. **Verify your connection & Medallion setup:**
-   ```bash
-   databricks current-user me --profile uw-bigdata
-   databricks schemas list workspace --profile uw-bigdata
-   databricks volumes list workspace bronze --profile uw-bigdata
-   ```
-   You should see `workspace.bronze`, `workspace.silver`, `workspace.gold`, and the volume `workspace.bronze.raw_landing`.
-
-4. *(Optional, for Antigravity users)* Install the **Databricks** plugin from the Antigravity Marketplace so the agent can use Databricks CLI, Jobs, Pipelines, Dashboards, and Genie skills directly with `--profile uw-bigdata`.
-
-### 4. Day-to-Day Git & Sync Workflow
-* **Never push directly to `main`** once the team starts building.
-* **Branch per task:** Create a feature branch (e.g., `feat/ingest-metar`, `feat/silver-weather-join`).
-* **Test before PR:** Verify your changes with `DEV_MODE=true` (and confirm `git status` does not include raw data or `.env`).
-* **Merge via Pull Request:** Open a PR on GitHub for a teammate to review and merge into `main`.
-* **Sync Databricks after a merge:** In Databricks **Git Folders**, click the branch name → switch to `main` → click **Pull** (or run `git pull origin main` locally) before starting your next branch.

@@ -1,4 +1,4 @@
-"""Build the Step 5 PowerPoint deck from the verified project handover."""
+"""Build the final PowerPoint presentation deck from verified 3-year results."""
 
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ PALE = RGBColor(243, 246, 249)
 GREEN = RGBColor(33, 150, 83)
 
 DASHBOARD_URL = (
-    "https://dbc-30791e00-4bf1.cloud.databricks.com/dashboardsv3/"
-    "01f1f6889044112fb0c133201b9a7430/published?o=7474656520856203"
+    "https://dbc-70a08e31-3e0a.cloud.databricks.com/dashboardsv3/"
+    "01f1f710cc511b2c8e3b91af333b6c3a/published?o=7474654479705134"
 )
 GENIE_URL = (
-    "https://dbc-30791e00-4bf1.cloud.databricks.com/genie/rooms/"
-    "01f1f6889a3419f4a4932e2df1b79237?o=7474656520856203"
+    "https://dbc-70a08e31-3e0a.cloud.databricks.com/genie/rooms/"
+    "01f1f710cdb51d2d9e43d3a7d52c40d3?o=7474654479705134"
 )
 
 
@@ -264,7 +264,7 @@ def build() -> None:
             "Official ATFM delay minutes and causes stay in a separate airport-level table.",
             "Percentages are recomputed from counts when aggregating; precomputed percentages are never averaged.",
             "Rankings require at least 30 scored flights.",
-            "The current Paweł workspace uses the June 2025 flight/weather sample; full-run claims come from the verified handover.",
+            "All 5 Gold tables, the Metric View, Dashboard, and Genie are live on the full 3-year (2023–2025) backfill with Gold DQ = PASS.",
         ],
         0.9,
         1.45,
@@ -272,7 +272,7 @@ def build() -> None:
         4.6,
         19,
     )
-    add_text(slide, "Next: refresh the same Dashboard and Genie after the full 2023–2025 backfill.", 1.0, 6.15, 11.3, 0.55, 18, RED, True, PP_ALIGN.CENTER)
+    add_text(slide, "Full 2023–2025 Lakehouse verified: 46.4M Bronze → 594.8K Silver → 346.7K scored flights.", 1.0, 6.15, 11.3, 0.55, 18, GREEN, True, PP_ALIGN.CENTER)
     add_footer(slide, 9)
 
     slide = blank_slide(prs)
