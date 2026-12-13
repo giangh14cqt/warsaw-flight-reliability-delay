@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import subprocess
 import tempfile
 import urllib.request
@@ -46,7 +47,7 @@ def upload_to_volume(
         if target.exists() and not overwrite:
             logger.info("Skipping existing file: %s", volume_path)
             return
-        local_path.replace(target)
+        shutil.copyfile(local_path, target)
         logger.info("Saved directly to volume: %s", volume_path)
         return
 
